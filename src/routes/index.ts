@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import { auth } from './auth.js';
+import { providers } from './providers.js';
+import { files } from './files.js';
+import { appointments } from './appointments.js';
+import { documents } from './documents.js';
+import { notifications } from './notifications.js';
+import { requests } from './requests.js';
+import { reviews } from './reviews.js';
+import { admin } from './admin.js';
+import { health } from './health.js';
+export const api = Router();
+api.use(auth, providers, files, appointments, documents, notifications, requests, reviews, admin, health);

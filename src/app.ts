@@ -1,0 +1,12 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './env.js';
+import { api } from './routes/index.js';
+import { errorHandler } from './middleware.js';
+export const app = express();
+app.set('trust proxy', 1);
+app.use(helmet(), cors({ origin: env.CORS_ORIGIN }), express.json({ limit: '1mb' }));
+app.get('/health', (_q, res) => res.json({ ok: true }));
+app.use('/api', api);
+app.use(errorHandler);
