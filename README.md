@@ -19,3 +19,6 @@
 2. أنشئ حساب الإدارة: `npm run admin:create -- admin@healthnet.dz 'Admin@12345'`.
 3. لإعادة التهيئة من لوحة الإدارة ضع `ALLOW_ADMIN_RESET=true` في `.env` (للتجربة فقط).
 4. `npm test` (6 ملفات).
+
+## الدفعة السادسة (الملف الطبي المشترك)
+نفّذ `db/migrations/007_records.sql` على قاعدتك (Clever Cloud الآن، وعلى قاعدة الخادم المحلي لاحقاً)، ثم `npm test` (7 ملفات).

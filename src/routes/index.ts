@@ -9,5 +9,6 @@ import { requests } from './requests.js';
 import { reviews } from './reviews.js';
 import { admin } from './admin.js';
 import { health } from './health.js';
+import { records } from './records.js';
 export const api = Router();
-api.use(auth, providers, files, appointments, documents, notifications, requests, reviews, admin, health);
+api.use(auth, providers, files, appointments, documents, notifications, requests, reviews, admin, health, records);

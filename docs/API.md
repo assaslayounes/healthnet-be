@@ -76,3 +76,15 @@
 | PATCH/DELETE /medications/:id | patient | |
 | GET /medications/schedule?date=YYYY-MM-DD | patient | جرعات اليوم مرتبة بالوقت مع `taken` |
 | POST/DELETE /medications/:id/taken | patient | `{date,time}` تسجيل جرعة أو التراجع عنها |
+
+## الملف الطبي المشترك (الدفعة السادسة)
+| POST /requests/:id/result | lab | multipart: `file`، `title?`؛ فقط المخبر الذي حُجز لديه الطلب (403 `not_accepted_provider`). تُضاف الوثيقة إلى المريض بمصدر `lab` ويصله إشعار |
+|---|---|---|
+| POST /appointments/:id/report | doctor, dentist | multipart: `file`، `title`، `kind: report|prescription`؛ بعد موعد منتهٍ فقط (409 `not_done`)، مصدرها `doctor` |
+| POST /access-grants | patient | `{providerId, documentIds?: number[] (بلا قيمة = كل الوثائق الحالية والمستقبلية), days: 1-30}` |
+| GET /access-grants | patient | صلاحياتي مع `active` |
+| DELETE /access-grants/:id | patient | سحب الصلاحية فوراً |
+| GET /access/patients | مقدم خدمة | المرضى الذين منحوني صلاحية فعّالة |
+| GET /access/patients/:id/documents | مقدم خدمة | الوثائق المسموح بها فقط |
+| GET /access/documents/:id/url | مقدم خدمة | رابط مؤقت إن وُجدت صلاحية، وإلا 404 `no_access` |
+كل وثيقة في `GET /documents` تحمل `source`: `patient` أو `lab` أو `doctor`.

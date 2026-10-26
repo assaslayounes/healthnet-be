@@ -68,7 +68,7 @@ requests.get('/requests/inbox', requireAuth, requireRole('pharmacy', 'lab'),
 
 requests.get('/requests/inbox/:id', requireAuth, requireRole('pharmacy', 'lab'), validate(idParam, 'params'), async (req, res) => {
   const { id: uid } = (req as AuthedRequest).user;
-  const [r]: any = await pool.query(`SELECT r.id,r.kind,r.priority,r.status,r.note,r.created_at,t.response,t.note AS my_note,u.full_name AS patient_name,
+  const [r]: any = await pool.query(`SELECT r.id,r.kind,r.priority,r.status,r.note,r.created_at,t.response,t.note AS my_note,(r.accepted_provider_id=p.id) AS accepted_by_me,u.full_name AS patient_name,
       d.title,d.mime,d.file_key FROM request_targets t JOIN providers p ON p.id=t.provider_id JOIN requests r ON r.id=t.request_id
       JOIN users u ON u.id=r.patient_id JOIN documents d ON d.id=r.document_id WHERE t.request_id=? AND p.user_id=?`, [req.params.id, uid]);
   if (!r[0]) throw new HttpError(404, 'not_found');

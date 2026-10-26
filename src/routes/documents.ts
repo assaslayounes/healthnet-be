@@ -6,15 +6,9 @@ import { pool } from '../db.js';
 import { requireAuth, requireRole, PROVIDER_ROLES, type AuthedRequest } from '../auth.js';
 import { HttpError, validate } from '../middleware.js';
 import { storage } from '../storage/index.js';
+import { TYPES, upload } from '../uploads.js';
 export const documents = Router();
 
-const TYPES: Record<string, { ext: string; magic: number[] }> = {
-  'application/pdf': { ext: 'pdf', magic: [0x25, 0x50, 0x44, 0x46] },
-  'image/jpeg': { ext: 'jpg', magic: [0xff, 0xd8] },
-  'image/png': { ext: 'png', magic: [0x89, 0x50, 0x4e, 0x47] },
-};
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 },
-  fileFilter: (_r, f, cb) => (TYPES[f.mimetype] ? cb(null, true) : cb(new HttpError(400, 'unsupported_file_type') as any)) });
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const tokenParam = z.object({ token: z.string().length(32).regex(/^[a-f0-9]+$/) });
 const owned = async (docId: number, uid: number) => {
@@ -38,7 +32,7 @@ documents.post('/documents', requireAuth, requireRole('patient'), upload.single(
 documents.get('/documents', requireAuth, requireRole('patient'), validate(z.object({ kind: z.enum(['prescription', 'lab_result', 'radiology', 'report', 'other']).optional(),
   page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(20) }), 'query'), async (req, res) => {
   const { id } = (req as AuthedRequest).user; const q = req.query as any;
-  const [items] = await pool.query(`SELECT id,title,kind,mime,size_bytes,created_at FROM documents WHERE patient_id=? ${q.kind ? 'AND kind=?' : ''} ORDER BY id DESC LIMIT ? OFFSET ?`,
+  const [items] = await pool.query(`SELECT id,title,kind,source,mime,size_bytes,created_at FROM documents WHERE patient_id=? ${q.kind ? 'AND kind=?' : ''} ORDER BY id DESC LIMIT ? OFFSET ?`,
     [id, ...(q.kind ? [q.kind] : []), q.limit, (q.page - 1) * q.limit]);
   res.json({ items, page: q.page, limit: q.limit });
 });
