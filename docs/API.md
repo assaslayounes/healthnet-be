@@ -88,3 +88,12 @@
 | GET /access/patients/:id/documents | مقدم خدمة | الوثائق المسموح بها فقط |
 | GET /access/documents/:id/url | مقدم خدمة | رابط مؤقت إن وُجدت صلاحية، وإلا 404 `no_access` |
 كل وثيقة في `GET /documents` تحمل `source`: `patient` أو `lab` أو `doctor`.
+
+## الدور والإشعارات ورمز الحضور والوصفة الإلكترونية (الدفعة السابعة)
+| GET /appointments/mine | patient | يضيف `checkin_code` و`ahead` (عدد من يسبقني لمواعيدي المؤكدة، وإلا null)؛ الانتظار التقريبي = ahead × 15 دقيقة |
+|---|---|---|
+| GET /appointments/checkin/:code | doctor, dentist, lab | معاينة موعد بالرمز (12 خانة) لمقدم الخدمة صاحب الموعد فقط |
+| POST /appointments/checkin/:code | doctor, dentist, lab | تسجيل الحضور: يؤكد الموعد المعلّق ويدخله الطابور ويُشعر المريض |
+| POST /appointments/:id/prescription | doctor, dentist | `{kind: prescription|lab_order, items:[{name,dose?,frequency?,duration?}], notes?}` بعد تأكيد الموعد أو انتهائه (409 `not_ready`) |
+الطابور: مواعيد اليوم المؤكدة لمقدم الخدمة مرتبة بالأولوية ثم الوقت. إشعار `queue_near` عند تبقّي شخصين فأقل قبلك، و`queue_turn` عند صيرورتك الأول، مرة لكل مرحلة، ويُعاد الحساب عند أي تأكيد أو إنهاء أو إلغاء أو تغيير أولوية.
+الوثائق الإلكترونية: `file_key` فارغ و`content` JSON، وتعيد المسارات (`/documents/:id/url` و`/shares/:token` و`/requests/inbox/:id` و`/access/documents/:id/url`) `url: null` مع `content`.

@@ -1,0 +1,60 @@
+
+> test
+> vitest run
+
+
+ RUN  v2.1.9 /home/younes/Logvio-Yahya/workspace/healthnet-be
+
+ ✓ tests/queue.test.ts (10 tests) 12644ms
+   ✓ queue and turn notifications > orders confirmed appointments by priority then time and exposes "ahead" 2700ms
+   ✓ queue and turn notifications > notifies "near" at two or fewer ahead and "turn" for the first, once 590ms
+   ✓ queue and turn notifications > advances the queue when the doctor finishes a visit 895ms
+   ✓ queue and turn notifications > a cancelled appointment also moves the queue 563ms
+   ✓ check-in code (QR) > patient gets a code; only that provider can preview and check in 768ms
+   ✓ check-in code (QR) > checking in confirms a pending appointment and notifies the patient 991ms
+   ✓ electronic prescription > needs a confirmed or done appointment of that doctor 1339ms
+   ✓ electronic prescription > lands in the patient account as structured content from the doctor 333ms
+   ✓ electronic prescription > the patient sends it on to a pharmacy / a lab, which read the content 1006ms
+   ✓ electronic prescription > can be shared with a temporary code and deleted 388ms
+ ✓ tests/records.test.ts (8 tests) 7491ms
+   ✓ lab result > only the lab that holds the request can upload the result 973ms
+   ✓ doctor report > needs a completed appointment owned by that doctor 769ms
+   ✓ doctor report > adds a report and a prescription to the patient file 483ms
+   ✓ temporary access grants > lets the doctor see only the selected document 629ms
+   ✓ temporary access grants > gives nothing to others and rejects foreign documents 335ms
+   ✓ temporary access grants > lists grants as active, then the patient revokes 511ms
+   ✓ temporary access grants > "all" scope covers documents added later; expired grants give nothing 593ms
+ ✓ tests/batch3.test.ts (10 tests) 8148ms
+   ✓ create request > targets the 3 nearest pharmacies, skipping far ones 486ms
+   ✓ create request > validates ownership, priority, role and area 319ms
+   ✓ inbox > shows the request only to its targets, with a working document url 370ms
+   ✓ responses > partial keeps it open, first full "available" claims it, late ones get 409 822ms
+   ✓ responses > patient can choose a partial provider, once, and only their own request 1029ms
+   ✓ expand & close > expands once to the next pharmacy, then finds none, then closes 1196ms
+ ✓ tests/batch2.test.ts (9 tests) 5873ms
+   ✓ appointments > books, then rejects taken slot, past time, pharmacy, and provider booking 657ms
+   ✓ appointments > only the doctor updates status/priority, patient gets notified 818ms
+   ✓ appointments > another patient cannot cancel; owner can 424ms
+   ✓ documents & shares > lists mine, hides from others, returns a working url 404ms
+   ✓ documents & shares > shares with a temp token: provider can open, patient cannot, revoke works 575ms
+ ✓ tests/health.test.ts (7 tests) 3577ms
+   ✓ conditions > sets, reads, dedupes and clears 556ms
+   ✓ medications & reminders > marks a dose taken (idempotent), rejects bad time, and can undo 695ms
+   ✓ medications & reminders > updates then deletes 328ms
+ ✓ tests/batch4.test.ts (6 tests) 4431ms
+   ✓ double booking > two simultaneous bookings of one slot: exactly one wins 321ms
+   ✓ double booking > a cancelled slot can be booked again 713ms
+   ✓ reviews > after a done appointment: reviews, updates own review, avg is recomputed 1113ms
+   ✓ reviews > lists reviews with first name only, and the owner can delete 301ms
+ ✓ tests/admin.test.ts (5 tests) 3640ms
+   ✓ admin > deletes a pharmacy that already received a request (cascade) 887ms
+   ✓ admin > deletes a patient with documents and requests, and files go away 672ms
+   ✓ admin > protects admins, unknown ids and the reset endpoint 347ms
+ ✓ tests/auth.test.ts (11 tests) 1628ms
+   ✓ auth > registers a patient 529ms
+
+ Test Files  8 passed (8)
+      Tests  66 passed (66)
+   Start at  06:16:41
+   Duration  51.16s (transform 198ms, setup 28ms, collect 2.27s, tests 47.43s, environment 1ms, prepare 378ms)
+

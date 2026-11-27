@@ -7,6 +7,7 @@ import { requireAuth, requireRole, PROVIDER_ROLES, type AuthedRequest } from '..
 import { HttpError, validate } from '../middleware.js';
 import { storage } from '../storage/index.js';
 import { TYPES, upload } from '../uploads.js';
+import { parseContent } from '../content.js';
 export const documents = Router();
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -18,7 +19,7 @@ const owned = async (docId: number, uid: number) => {
 };
 
 documents.post('/documents', requireAuth, requireRole('patient'), upload.single('file'),
-  validate(z.object({ title: z.string().min(1).max(140), kind: z.enum(['prescription', 'lab_result', 'radiology', 'report', 'other']).default('other') })), async (req, res) => {
+  validate(z.object({ title: z.string().min(1).max(140), kind: z.enum(['prescription', 'lab_result', 'radiology', 'report', 'other', 'lab_order']).default('other') })), async (req, res) => {
     const f = req.file; if (!f) throw new HttpError(400, 'file_required');
     const t = TYPES[f.mimetype];
     if (!t.magic.every((b, i) => f.buffer[i] === b)) throw new HttpError(400, 'file_content_mismatch');
@@ -29,24 +30,24 @@ documents.post('/documents', requireAuth, requireRole('patient'), upload.single(
     res.status(201).json({ id: ins.insertId, title: req.body.title, kind: req.body.kind });
   });
 
-documents.get('/documents', requireAuth, requireRole('patient'), validate(z.object({ kind: z.enum(['prescription', 'lab_result', 'radiology', 'report', 'other']).optional(),
+documents.get('/documents', requireAuth, requireRole('patient'), validate(z.object({ kind: z.enum(['prescription', 'lab_result', 'radiology', 'report', 'other', 'lab_order']).optional(),
   page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(20) }), 'query'), async (req, res) => {
   const { id } = (req as AuthedRequest).user; const q = req.query as any;
-  const [items] = await pool.query(`SELECT id,title,kind,source,mime,size_bytes,created_at FROM documents WHERE patient_id=? ${q.kind ? 'AND kind=?' : ''} ORDER BY id DESC LIMIT ? OFFSET ?`,
+  const [items] = await pool.query(`SELECT id,title,kind,source,mime,size_bytes,created_at,content,(file_key IS NOT NULL) AS has_file FROM documents WHERE patient_id=? ${q.kind ? 'AND kind=?' : ''} ORDER BY id DESC LIMIT ? OFFSET ?`,
     [id, ...(q.kind ? [q.kind] : []), q.limit, (q.page - 1) * q.limit]);
-  res.json({ items, page: q.page, limit: q.limit });
+  res.json({ items: (items as any[]).map((d) => ({ ...d, content: parseContent(d.content) })), page: q.page, limit: q.limit });
 });
 
 documents.get('/documents/:id/url', requireAuth, requireRole('patient'), validate(idParam, 'params'), async (req, res) => {
   const d = await owned(req.params.id as any, (req as AuthedRequest).user.id);
-  res.json({ url: await storage.url(d.file_key, 300), expiresIn: 300 });
+  res.json(d.file_key ? { url: await storage.url(d.file_key, 300), expiresIn: 300 } : { url: null, content: parseContent(d.content) });
 });
 
 documents.delete('/documents/:id', requireAuth, requireRole('patient'), validate(idParam, 'params'), async (req, res) => {
   const d = await owned(req.params.id as any, (req as AuthedRequest).user.id);
   try { await pool.query('DELETE FROM documents WHERE id=?', [d.id]); }
   catch (e: any) { if (e.code === 'ER_ROW_IS_REFERENCED_2') throw new HttpError(409, 'document_in_use'); throw e; }
-  await storage.remove(d.file_key);
+  if (d.file_key) await storage.remove(d.file_key);
   res.json({ ok: true });
 });
 
@@ -60,11 +61,11 @@ documents.post('/documents/:id/shares', requireAuth, requireRole('patient'), val
   });
 
 documents.get('/shares/:token', requireAuth, requireRole(...PROVIDER_ROLES), validate(tokenParam, 'params'), async (req, res) => {
-  const [r]: any = await pool.query(`SELECT d.id,d.title,d.kind,d.mime,d.file_key,u.full_name AS patient_name FROM shares s
+  const [r]: any = await pool.query(`SELECT d.id,d.title,d.kind,d.mime,d.file_key,d.content,u.full_name AS patient_name FROM shares s
     JOIN documents d ON d.id=s.document_id JOIN users u ON u.id=d.patient_id WHERE s.token=? AND s.expires_at>?`, [req.params.token, new Date()]);
   if (!r[0]) throw new HttpError(404, 'invalid_or_expired');
   const { file_key, ...meta } = r[0];
-  res.json({ ...meta, url: await storage.url(file_key, 300), expiresIn: 300 });
+  res.json({ ...meta, content: parseContent(meta.content), url: file_key ? await storage.url(file_key, 300) : null, expiresIn: 300 });
 });
 
 documents.delete('/shares/:token', requireAuth, requireRole('patient'), validate(tokenParam, 'params'), async (req, res) => {

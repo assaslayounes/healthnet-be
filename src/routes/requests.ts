@@ -5,6 +5,7 @@ import { requireAuth, requireRole, type AuthedRequest } from '../auth.js';
 import { HttpError, validate } from '../middleware.js';
 import { notify } from '../notify.js';
 import { storage } from '../storage/index.js';
+import { parseContent } from '../content.js';
 export const requests = Router();
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -69,11 +70,11 @@ requests.get('/requests/inbox', requireAuth, requireRole('pharmacy', 'lab'),
 requests.get('/requests/inbox/:id', requireAuth, requireRole('pharmacy', 'lab'), validate(idParam, 'params'), async (req, res) => {
   const { id: uid } = (req as AuthedRequest).user;
   const [r]: any = await pool.query(`SELECT r.id,r.kind,r.priority,r.status,r.note,r.created_at,t.response,t.note AS my_note,(r.accepted_provider_id=p.id) AS accepted_by_me,u.full_name AS patient_name,
-      d.title,d.mime,d.file_key FROM request_targets t JOIN providers p ON p.id=t.provider_id JOIN requests r ON r.id=t.request_id
+      d.title,d.mime,d.file_key,d.content FROM request_targets t JOIN providers p ON p.id=t.provider_id JOIN requests r ON r.id=t.request_id
       JOIN users u ON u.id=r.patient_id JOIN documents d ON d.id=r.document_id WHERE t.request_id=? AND p.user_id=?`, [req.params.id, uid]);
   if (!r[0]) throw new HttpError(404, 'not_found');
   const { file_key, ...meta } = r[0];
-  res.json({ ...meta, url: await storage.url(file_key, 300), expiresIn: 300 });
+  res.json({ ...meta, content: parseContent(meta.content), url: file_key ? await storage.url(file_key, 300) : null, expiresIn: 300 });
 });
 
 requests.get('/requests/:id', requireAuth, requireRole('patient'), validate(idParam, 'params'), async (req, res) => {

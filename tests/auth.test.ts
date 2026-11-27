@@ -2,6 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/db.js';
+import { cleanupTestData } from './cleanup.js';
 
 const stamp = Date.now();
 const patient = { fullName: 'Test Patient', email: `t+p${stamp}@test.dz`, password: 'Passw0rd!x', role: 'patient' };
@@ -10,8 +11,7 @@ const pharmacy = { fullName: 'Test Pharm', email: `t+ph${stamp}@test.dz`, passwo
 let token = ''; let pToken = '';
 
 afterAll(async () => {
-  await pool.query("DELETE FROM providers WHERE user_id IN (SELECT id FROM users WHERE email LIKE 't+%@test.dz')");
-  await pool.query("DELETE FROM users WHERE email LIKE 't+%@test.dz'");
+  await cleanupTestData();
   await pool.end();
 });
 

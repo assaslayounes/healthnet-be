@@ -7,6 +7,7 @@ import { HttpError, validate } from '../middleware.js';
 import { notify } from '../notify.js';
 import { storage } from '../storage/index.js';
 import { upload, storeUpload } from '../uploads.js';
+import { parseContent } from '../content.js';
 export const records = Router();
 void randomBytes;
 const idParam = z.object({ id: z.coerce.number().int().positive() });
@@ -83,12 +84,27 @@ records.get('/access/patients', ...provider, async (req, res) => {
   res.json({ items });
 });
 records.get('/access/patients/:id/documents', ...provider, validate(idParam, 'params'), async (req, res) => {
-  const [items] = await pool.query(`SELECT d.id,d.title,d.kind,d.source,d.mime,d.created_at FROM documents d WHERE d.patient_id=? AND ${covered} ORDER BY d.id DESC`,
+  const [items] = await pool.query(`SELECT d.id,d.title,d.kind,d.source,d.mime,d.created_at,d.content FROM documents d WHERE d.patient_id=? AND ${covered} ORDER BY d.id DESC`,
     [req.params.id, uid(req), new Date()]);
-  res.json({ items });
+  res.json({ items: (items as any[]).map((d) => ({ ...d, content: parseContent(d.content) })) });
 });
 records.get('/access/documents/:id/url', ...provider, validate(idParam, 'params'), async (req, res) => {
-  const [r]: any = await pool.query(`SELECT d.file_key FROM documents d WHERE d.id=? AND ${covered}`, [req.params.id, uid(req), new Date()]);
+  const [r]: any = await pool.query(`SELECT d.file_key,d.content FROM documents d WHERE d.id=? AND ${covered}`, [req.params.id, uid(req), new Date()]);
   if (!r[0]) throw new HttpError(404, 'no_access');
-  res.json({ url: await storage.url(r[0].file_key, 300), expiresIn: 300 });
+  res.json(r[0].file_key ? { url: await storage.url(r[0].file_key, 300), expiresIn: 300 } : { url: null, content: parseContent(r[0].content) });
 });
+
+// وصفة إلكترونية أو طلب تحاليل يكتبه الطبيب مباشرة فيصل حساب المريض (بعد تأكيد الموعد أو انتهائه)
+const rxItem = z.object({ name: z.string().min(2).max(120), dose: z.string().max(60).optional(), frequency: z.string().max(80).optional(), duration: z.string().max(60).optional() });
+records.post('/appointments/:id/prescription', requireAuth, requireRole('doctor', 'dentist'), validate(idParam, 'params'),
+  validate(z.object({ kind: z.enum(['prescription', 'lab_order']).default('prescription'), items: z.array(rxItem).min(1).max(20), notes: z.string().max(500).optional() })), async (req, res) => {
+    const [a]: any = await pool.query('SELECT a.patient_id,a.status,p.name FROM appointments a JOIN providers p ON p.id=a.provider_id WHERE a.id=? AND p.user_id=?', [req.params.id, uid(req)]);
+    if (!a[0]) throw new HttpError(404, 'not_found');
+    if (!['confirmed', 'done'].includes(a[0].status)) throw new HttpError(409, 'not_ready');
+    const b = req.body; const title = b.kind === 'lab_order' ? 'طلب تحاليل' : 'وصفة طبية';
+    const content = { type: b.kind, doctor: a[0].name, items: b.items, notes: b.notes ?? null, issuedAt: new Date().toISOString() };
+    const [ins]: any = await pool.query("INSERT INTO documents (patient_id,title,kind,file_key,mime,source,uploaded_by,content) VALUES (?,?,?,NULL,'application/json','doctor',?,?)",
+      [a[0].patient_id, `${title} - ${a[0].name}`, b.kind, uid(req), JSON.stringify(content)]);
+    await notify(a[0].patient_id, 'report_ready', `${title} جديدة في ملفك`, a[0].name, Number(req.params.id));
+    res.status(201).json({ id: ins.insertId });
+  });
